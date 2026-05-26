@@ -39,7 +39,7 @@ packages=(
   gnome-software gnome-system-monitor gnome-disk-utility gnome-weather
   gnome-calculator gnome-characters gnome-pomodoro gnome-text-editor
   nautilus xdg-user-dirs xdg-user-dirs-gtk desktop-backgrounds-gnome
-  gnome-icon-theme ptyxis file-roller totem loupe evince cups
+  gnome-icon-theme ptyxis file-roller totem loupe evince cups yt-dlp
   firefox mozilla-ublock-origin mozilla-privacy-badger mozilla-noscript
 
   # Development & Terminal
@@ -107,7 +107,10 @@ LogInfo "Add user to groups"
 sudo usermod -aG libvirt "$USER"
 
 sudo systemctl enable libvirtd.service node_exporter.service cups.service
-sudo firewall-cmd --permanent --zone=public --add-port=9100/tcp
+sudo systemctl disable --now cockpit.socket
+
+fWZone=$(firewall-cmd --get-default-zone)
+sudo firewall-cmd --permanent --zone=$FWZone --add-port=9100/tcp
 sudo firewall-cmd --reload
 
 LogInfo "Configure Firefox preferences"
@@ -121,18 +124,17 @@ echo "ntsync" | sudo tee /etc/modules-load.d/ntsync.conf
 
 LogInfo "Setup graphics"
 sudo systemctl set-default graphical.target
-sudo plymouth-set-default-theme breeze-text -R
+sudo plymouth-set-default-theme bgrt -R
 
 case $(lspci | grep ' VGA ' | sed -e 's/.*VGA compatible controller://') in
 *Radeon*)
   # https://fedoraproject.org/wiki/SIGs/HC
   sudo usermod -a -G render,video "$USER"
   sudo rm -f /etc/yum.repos.d/rpmfusion-nonfree-nvidia-driver.repo
-  i rocm-hip rocm-hip-devel radeontop rocminfo rocm-opencl hiprt
+  i rocm-hip rocm-hip-devel radeontop rocminfo rocm-opencl hiprt rocm-smi
 
   # https://rpmfusion.org/Howto/Multimedia#Hardware_codecs_with_AMD_.28mesa.29
-  sudo dnf swap mesa-va-drivers mesa-va-drivers-freeworld
-  sudo dnf swap mesa-vdpau-drivers mesa-vdpau-drivers-freeworld
+  sudo i mesa-va-drivers-freeworld
   ;;
 *NVIDIA*)
   i akmod-nvidia
@@ -168,9 +170,9 @@ systemd-detect-virt -q ||
 LogInfo "Configure and install flatpaks"
 sudo flatpak remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
 sudo flatpak install --noninteractive -y com.makemkv.MakeMKV com.spotify.Client md.obsidian.Obsidian \
-  org.signal.Signal com.obsproject.Studio
+  org.signal.Signal com.obsproject.Studio io.github.tntwise.REAL-Video-Enhancer
 
-if [ "$SYNDRIVE" ]; then
+if [ -n "$SYNDRIVE" ]; then
   LogInfo "Setup synology drive"
   flatpak install --noninteractive -y com.synology.SynologyDrive
   mkd ~/.config/autostart
@@ -199,6 +201,29 @@ LogInfo "Setup LazyVim"
 [ -d "$HOME/.config/nvim" ] ||
   git clone https://github.com/LazyVim/starter ~/.config/nvim
 rm -rf ~/.config/nvim/.git
+
+if [ -n "$pam_mount" ]; then
+  LogInfo "Setup pam_mount"
+  i pam_mount
+  mkd ~/mnt
+
+  sudo sed -z -E -i.bak \
+    -e 's/<[!]--\s*([<]luserconf[^>]*\/>)\s*--[>]/\1/g' \
+    -e '/[<]luserconf/! s#<[/]pam_mount>#\t<luserconf name=".pam_mount.conf.xml" />\n</pam_mount>#' \
+    -e '/allow="[^"]*uid,gid,vers,cache/! s/([<]mntoptions allow="[^"]*nosuid[^"]*)"/\1,uid,gid,vers,cache"/' \
+    /etc/security/pam_mount.conf.xml
+
+  echo "Enable local profile"
+  sudo authselect create-profile pam-mount --base-on local
+
+  echo "Configure postlogin"
+  grep -q "pam_mount.so" "/etc/authselect/custom/pam-mount/postlogin" || sudo tee -a "/etc/authselect/custom/pam-mount/postlogin" >/dev/null <<-'EOF'
+    auth        optional                    pam_mount.so
+    session     optional                    pam_mount.so
+	EOF
+
+  sudo setsebool -P use_samba_home_dirs 1
+fi
 
 LogInfo "Reboot in 5 minutes"
 sudo shutdown -r +5
