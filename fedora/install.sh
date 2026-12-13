@@ -119,17 +119,17 @@ packages=(
   # Development & Terminal
   vim-enhanced neovim vim-default-editor bat fzf htop ncdu iotop nvtop tree
   wget tar unzip make git-core golang python3-pip podman podman-docker
-  node-exporter codium p7zip perl-HTML-Parser sequoia-sq
+  node-exporter codium p7zip perl-HTML-Parser sequoia-sq gnumeric
 
   # Multimedia
-  ffmpeg ffmpegthumbnailer mplayer libavcodec-freeworld @multimedia
+  ffmpeg ffmpegthumbnailer mplayer libavcodec-freeworld @multimedia mkvtoolnix
   audacity blender krita mesa-dri-drivers mesa-va-drivers mesa-vulkan-drivers libva-utils
 
   # System & Networking
   kernel-tools python3-dnf-plugin-versionlock fwupd ethtool net-tools usbutils
   pciutils smartmontools lm_sensors cifs-utils gvfs-mtp gvfs-smb
   rsync pwgen telnet bind9-next-utils @virtualization libvirt-daemon NetworkManager-tui
-  ioping fio @fonts plymouth-theme-breeze plymouth-system-theme tuned
+  ioping fio @fonts plymouth-theme-breeze plymouth-system-theme tuned socat
 )
 
 LogInfo "Install packages"
@@ -225,9 +225,9 @@ EOF
 
 if [ -n "$SYNDRIVE" ]; then
   LogInfo "Setup synology drive"
-  sudo -u "$REALUSER" flatpak install --user --noninteractive -y com.synology.SynologyDrive || \
+  sudo -u "$REALUSER" flatpak install --user --noninteractive -y com.synology.SynologyDrive ||
     sudo flatpak install --noninteractive -y com.synology.SynologyDrive
-  
+
   sudo -u "$REALUSER" mkdir -p "$REALHOME/.config/autostart"
   sudo cp /var/lib/flatpak/exports/share/applications/com.synology.SynologyDrive.desktop "$REALHOME/.config/autostart/"
   sudo chown "$REALUSER:$REALUSER" "$REALHOME/.config/autostart/com.synology.SynologyDrive.desktop"
